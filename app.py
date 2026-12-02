@@ -1,12 +1,12 @@
 """SOC Sentinel: educational SSH authentication-log analyser."""
-from collections import Counter, defaultdict
-from datetime import datetime
+from collections import defaultdict
 import re
 from flask import Flask, request, render_template_string
 
 app = Flask(__name__)
 MAX_BYTES = 1_000_000
-IP_RE = re.compile(r"(?:from|rhost=)(\d{1,3}(?:\.\d{1,3}){3})")
+# SSHD messages normally separate "from" and the address with whitespace.
+IP_RE = re.compile(r"(?:from\s+|rhost=)(\d{1,3}(?:\.\d{1,3}){3})")
 FAIL_RE = re.compile(r"Failed password|authentication failure|Invalid user", re.I)
 SUCCESS_RE = re.compile(r"Accepted (?:password|publickey)", re.I)
 TIME_RE = re.compile(r"^([A-Z][a-z]{2}\s+\d+\s+\d{2}:\d{2}:\d{2})")
@@ -60,7 +60,10 @@ def index():
     logtext, threshold, analysed = SAMPLE, 3, False
     result = (0, 0, 0, [], [])
     if request.method == "POST":
-        threshold = max(2, min(50, int(request.form.get("threshold", 5))))
+        try:
+            threshold = max(2, min(50, int(request.form.get("threshold", 5))))
+        except (TypeError, ValueError):
+            threshold = 5
         upload = request.files.get("logfile")
         if upload and upload.filename:
             raw = upload.stream.read(MAX_BYTES + 1)
